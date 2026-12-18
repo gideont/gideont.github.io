@@ -7,10 +7,9 @@ const cleanCSS = require("gulp-clean-css");
 const del = require("del");
 const gulp = require("gulp");
 const header = require("gulp-header");
-const merge = require("merge-stream");
 const plumber = require("gulp-plumber");
 const rename = require("gulp-rename");
-const sass = require("gulp-sass");
+const sass = require("gulp-sass")(require("sass"));
 const uglify = require("gulp-uglify");
 
 // Load package.json for banner
@@ -48,37 +47,52 @@ function clean() {
 }
 
 // Bring third party dependencies from node_modules into vendor directory
-function modules() {
-  // Bootstrap JS
-  var bootstrapJS = gulp.src('./node_modules/bootstrap/dist/js/*')
+// Preserve vendor files byte-for-byte, including Font Awesome's binary fonts.
+const copyOptions = { encoding: false };
+
+function bootstrapJS() {
+  return gulp.src('./node_modules/bootstrap/dist/js/*', copyOptions)
     .pipe(gulp.dest('./vendor/bootstrap/js'));
-  // Bootstrap SCSS
-  var bootstrapSCSS = gulp.src('./node_modules/bootstrap/scss/**/*')
+}
+
+function bootstrapSCSS() {
+  return gulp.src('./node_modules/bootstrap/scss/**/*', copyOptions)
     .pipe(gulp.dest('./vendor/bootstrap/scss'));
-  // ChartJS
-  var chartJS = gulp.src('./node_modules/chart.js/dist/*.js')
+}
+
+function chartJS() {
+  return gulp.src('./node_modules/chart.js/dist/*.js', copyOptions)
     .pipe(gulp.dest('./vendor/chart.js'));
-  // dataTables
-  var dataTables = gulp.src([
+}
+
+function dataTables() {
+  return gulp.src([
       './node_modules/datatables.net/js/*.js',
       './node_modules/datatables.net-bs4/js/*.js',
       './node_modules/datatables.net-bs4/css/*.css'
-    ])
+    ], copyOptions)
     .pipe(gulp.dest('./vendor/datatables'));
-  // Font Awesome
-  var fontAwesome = gulp.src('./node_modules/@fortawesome/**/*')
+}
+
+function fontAwesome() {
+  return gulp.src('./node_modules/@fortawesome/**/*', copyOptions)
     .pipe(gulp.dest('./vendor'));
-  // jQuery Easing
-  var jqueryEasing = gulp.src('./node_modules/jquery.easing/*.js')
+}
+
+function jqueryEasing() {
+  return gulp.src('./node_modules/jquery.easing/*.js', copyOptions)
     .pipe(gulp.dest('./vendor/jquery-easing'));
-  // jQuery
-  var jquery = gulp.src([
+}
+
+function jquery() {
+  return gulp.src([
       './node_modules/jquery/dist/*',
       '!./node_modules/jquery/dist/core.js'
-    ])
+    ], copyOptions)
     .pipe(gulp.dest('./vendor/jquery'));
-  return merge(bootstrapJS, bootstrapSCSS, chartJS, dataTables, fontAwesome, jquery, jqueryEasing);
 }
+
+const modules = gulp.parallel(bootstrapJS, bootstrapSCSS, chartJS, dataTables, fontAwesome, jquery, jqueryEasing);
 
 // CSS task
 function css() {
@@ -86,8 +100,8 @@ function css() {
     .src("./scss/**/*.scss")
     .pipe(plumber())
     .pipe(sass({
-      outputStyle: "expanded",
-      includePaths: "./node_modules",
+      style: "expanded",
+      loadPaths: ["./node_modules"],
     }))
     .on("error", sass.logError)
     .pipe(autoprefixer({
